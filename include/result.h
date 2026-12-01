@@ -36,6 +36,9 @@ typedef enum : int32_t {
 
     /** @brief Failed to read a PNG image. */
     CU_ERROR_PNG_READ,
+
+    /** @brief None of the requested memory types match the memory requirements. */
+    CU_ERROR_NO_MATCHING_MEMORY_TYPE,
 } CuError;
 
 /** @brief A Cutl result. */

@@ -1,25 +1,11 @@
 #pragma once
 
 #include "image.h"
+#include "physical_device.h"
 #include "result.h"
 
 #include <stdint.h>
 #include <vulkan/vulkan.h>
-
-/** @brief A physical device's memory type info. */
-typedef struct CuPhysicalDeviceMemoryInfo_T {
-    /** @brief A bitmask of the device local memory types. */
-    uint32_t _mDeviceLocal;
-
-    /** @brief A bitmask of the host visible memory types. */
-    uint32_t _mHostVisible;
-
-    /** @brief A bitmask of the host coherent memory types. */
-    uint32_t _mHostCoherent;
-
-    /** @brief A bitmask of the host cached memory types. */
-    uint32_t _mHostCached;
-} CuPhysicalDeviceMemoryInfo;
 
 /**
  * @brief A Vulkan context.
@@ -107,6 +93,12 @@ typedef struct CuContextCreateInfo_T {
     uint32_t appVersion;
 
     /**
+     * @brief The function for grading a physical device.
+     * @note Default is `NULL` for internal default grading function.
+     */
+    CuPhysicalDeviceGradeFn fGradePhysicalDevice;
+
+    /**
      * @brief The number of sampled image descriptor slots.
      * @note Default is 16 (spec minimum).
      */
@@ -133,6 +125,7 @@ constexpr CuContextCreateInfo CU_DEFAULT_CONTEXT_CREATE_INFO = {
     .pDeviceExtensions = 0,
     .appName = nullptr,
     .appVersion = 0,
+    .fGradePhysicalDevice = nullptr,
     .nSampledImageDescriptors = 16,
     .nSamplerDescriptors = 16,
     .nStorageImageDescriptors = 4,

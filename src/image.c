@@ -32,7 +32,7 @@ CuResult cu_image_create(
         nullptr,
         mode,
         &memoryRequirements,
-        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT));
+        gContext._memoryInfo.mDevice));
 
     cu_try_catch_vk(vkBindImageMemory(
         gContext._device,

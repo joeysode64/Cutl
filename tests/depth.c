@@ -3,7 +3,6 @@
 
 #include <math.h>
 #include <stdint.h>
-#include <vulkan/vulkan_core.h>
 
 /** @brief How much the oscillation advances per frame. */
 constexpr float ANGLE_STEP = 0.05F;

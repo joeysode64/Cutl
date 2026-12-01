@@ -24,7 +24,7 @@ CuResult cu_static_buffer_create(
         z,
         usage | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
         mode,
-        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT));
+        gContext._memoryInfo.mDevice));
     pStaticBuffer->_address = get_buffer_device_address(pStaticBuffer->_buffer);
 
     return CU_SUCCESS;

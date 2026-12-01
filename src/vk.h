@@ -192,7 +192,7 @@ CuResult allocate_memory(VkDeviceMemory* pMemory, uint64_t size, uint32_t i);
  * @param z The size of the buffer in bytes. Must not be 0.
  * @param usage A bitmap of the buffer usage flags. Must not be 0.
  * @param mode The allocation mode to allocate the buffer's memory with.
- * @param mProperties A bitmap of the memory properties. Must not be 0.
+ * @param mMemoryTypes A bitmask of the memory types that may be used. Must not be 0.
  */
 CU_NODISCARD_RESULT
 CuResult create_buffer(
@@ -202,7 +202,7 @@ CuResult create_buffer(
     size_t z,
     VkBufferUsageFlags usage,
     CuAllocationMode mode,
-    VkMemoryPropertyFlags mProperties);
+    uint32_t mMemoryTypes);
 
 /**
  * @brief Returns the buffer's device address.

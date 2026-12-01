@@ -1,6 +1,7 @@
 #include "context.h"
 
 #include "debug.h"
+#include "enumerator.h"
 #include "g_context.h"
 #include "info.h"
 #include "physical_device.h"
@@ -148,6 +149,251 @@ static VkResult create_instance(const CuContextCreateInfo* const pCreateInfo)
         .ppEnabledExtensionNames = pExtenisons,
     };
     return vkCreateInstance(&createInfo, nullptr, &gContext._instance);
+}
+
+static uint32_t default_physical_device_grading_fn(const VkPhysicalDevice _physicalDevice, const VkPhysicalDeviceFeatures2* const _pFeatures, const VkPhysicalDeviceProperties2* const pProperties) {
+    (void)_physicalDevice;
+    (void)_pFeatures;
+
+    const VkPhysicalDeviceType type = pProperties->properties.deviceType;
+    if (type == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
+        return UINT32_MAX;
+    } else if (type == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
+        return UINT32_MAX - 1;
+    }
+
+    return 1;
+}
+
+/** @brief Returns whether the physical device supports all the extensions. */
+static bool does_physical_device_support_extensions(const VkPhysicalDevice physicalDevice)
+{
+    Enumerator(VkExtensionProperties) extensions ENUMERATOR_AUTO_FREE = {};
+    enumerate(extensions, false, vkEnumerateDeviceExtensionProperties, physicalDevice, nullptr);
+    for (uint32_t i = 0; i < N_DEVICE_EXTENSIONS; i++) {
+        bool found = false;
+        for (uint32_t j = 0; j < extensions.n; j++) {
+            if (strcmp(DEVICE_EXTENSIONS[i], extensions.p[j].extensionName) == 0) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/** @brief Returns whether the physical device supports all the required features. */
+static bool does_physical_device_support_features(const VkPhysicalDevice physicalDevice)
+{
+    VkPhysicalDeviceVulkan14Features features1_4 = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES,
+        .pNext = nullptr,
+    };
+    VkPhysicalDeviceVulkan13Features features1_3 = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
+        .pNext = &features1_4,
+    };
+    VkPhysicalDeviceVulkan12Features features1_2 = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+        .pNext = &features1_3,
+    };
+    VkPhysicalDeviceVulkan11Features features1_1 = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
+        .pNext = &features1_2,
+    };
+    VkPhysicalDeviceFeatures2 features1_0 = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
+        .pNext = &features1_1,
+    };
+    vkGetPhysicalDeviceFeatures2(physicalDevice, &features1_0);
+    return features1_2.shaderSampledImageArrayNonUniformIndexing == VK_TRUE &&
+           features1_2.descriptorBindingSampledImageUpdateAfterBind == VK_TRUE &&
+           features1_2.descriptorBindingStorageImageUpdateAfterBind == VK_TRUE &&
+           features1_2.descriptorBindingUpdateUnusedWhilePending == VK_TRUE &&
+           features1_2.descriptorBindingPartiallyBound == VK_TRUE &&
+           features1_2.runtimeDescriptorArray == VK_TRUE &&
+           features1_2.timelineSemaphore == VK_TRUE && features1_2.bufferDeviceAddress == VK_TRUE &&
+           features1_3.synchronization2 == VK_TRUE && features1_3.dynamicRendering == VK_TRUE &&
+           features1_4.maintenance5 == VK_TRUE;
+}
+
+/** @brief Returns whether the physical device is suitable. */
+static bool is_physical_device_suitable(const VkPhysicalDevice physicalDevice)
+{
+    return does_physical_device_support_extensions(physicalDevice) &&
+           does_physical_device_support_features(physicalDevice);
+}
+
+/** @brief Returns whether the queue family at the index supports presentation. */
+static bool queue_family_supports_presentation(
+    const uint32_t i,
+    const VkInstance instance,
+    const VkPhysicalDevice physicalDevice)
+{
+    (void)i;
+    (void)instance;
+    (void)physicalDevice;
+
+#if ON_APPLE
+    // All queues support presentation with MoltenVK.
+    return true;
+#elif ON_LINUX
+    return true;
+#else
+    return false;
+#endif
+}
+
+/**
+ * @brief Chooses the queue family.
+ * @param[out] piQueueFamily A pointer to the queue family index. Must not be null.
+ * @param instance The Vulkan instance handle.
+ * @param physicalDevice The physical device to choose from.
+ * @return Whether a suitable queue family was found.
+ */
+static bool choose_queue_family(
+    uint32_t* const piQueueFamily,
+    const VkInstance instance,
+    const VkPhysicalDevice physicalDevice)
+{
+    Enumerator(VkQueueFamilyProperties) queueFamilies ENUMERATOR_AUTO_FREE = {};
+    enumerate(queueFamilies, false, vkGetPhysicalDeviceQueueFamilyProperties, physicalDevice);
+
+    for (uint32_t i = 0; i < queueFamilies.n; i++) {
+        constexpr VkQueueFlags flags =
+            VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT | VK_QUEUE_TRANSFER_BIT;
+        const bool hasFlags = ones_match(queueFamilies.p[i].queueFlags, flags);
+
+        if (hasFlags && queue_family_supports_presentation(i, instance, physicalDevice)) {
+            *piQueueFamily = i;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/** @brief Returns the physical device's memory info. */
+static CuPhysicalDeviceMemoryInfo get_physical_device_memory_info(const VkPhysicalDevice physicalDevice) {
+    VkPhysicalDeviceMemoryProperties memoryProperties = {};
+    vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memoryProperties);
+
+    CuPhysicalDeviceMemoryInfo memoryInfo = {};
+    for (uint32_t i = 0; i < memoryProperties.memoryTypeCount; i++) {
+        const VkMemoryPropertyFlags flags = memoryProperties.memoryTypes[i].propertyFlags;
+
+        if (ones_match(flags, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
+            memoryInfo.mDevice |= 1U << i;
+        }
+
+        constexpr VkMemoryPropertyFlags hostFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+            | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        if (ones_match(flags, hostFlags)) {
+            memoryInfo.mHost |= 1U << i;
+        }
+
+        if (ones_match(flags, hostFlags | VK_MEMORY_PROPERTY_HOST_CACHED_BIT)) {
+            memoryInfo.mReadback |= 1U << i;
+        }
+    }
+
+    return memoryInfo;
+}
+
+/** @brief Chooses the best-fit physical device for the context. */
+CuResult context_choose_physical_device(
+    CuContext* const pContext,
+    const CuPhysicalDeviceGradeFn fGrade)
+{
+    Enumerator(VkPhysicalDevice) physicalDevices ENUMERATOR_AUTO_FREE = {};
+    enumerate_cu(physicalDevices, vkEnumeratePhysicalDevices, pContext->_instance);
+
+    uint32_t bestScore = 0;
+    for (uint32_t i = 0; i < physicalDevices.n; i++) {
+        const VkPhysicalDevice physicalDevice = physicalDevices.p[i];
+
+        VkPhysicalDeviceVulkan14Features features1_4 = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES,
+            .pNext = nullptr,
+        };
+        VkPhysicalDeviceVulkan13Features features1_3 = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
+            .pNext = &features1_4,
+        };
+        VkPhysicalDeviceVulkan12Features features1_2 = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+            .pNext = &features1_3,
+        };
+        VkPhysicalDeviceVulkan11Features features1_1 = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
+            .pNext = &features1_2,
+        };
+        VkPhysicalDeviceFeatures2 features1_0 = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
+            .pNext = &features1_1,
+        };
+        vkGetPhysicalDeviceFeatures2(physicalDevice, &features1_0);
+
+        VkPhysicalDeviceVulkan14Properties properties1_4 = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_PROPERTIES,
+            .pNext = nullptr,
+        };
+        VkPhysicalDeviceVulkan13Properties properties1_3 = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_PROPERTIES,
+            .pNext = &properties1_4,
+        };
+        VkPhysicalDeviceVulkan12Properties properties1_2 = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES,
+            .pNext = &properties1_3,
+        };
+        VkPhysicalDeviceVulkan11Properties properties1_1 = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_PROPERTIES,
+            .pNext = &properties1_2,
+        };
+        VkPhysicalDeviceProperties2 properties1_0 = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+            .pNext = &properties1_1,
+        };
+        vkGetPhysicalDeviceProperties2(physicalDevice, &properties1_0);
+
+        dbg_log_note(
+            "Querying device %p (%s):",(void*)physicalDevice, properties1_0.properties.deviceName);
+
+        if (!is_physical_device_suitable(physicalDevice)) {
+            dbg_log_note("Device not suitable");
+            continue;
+        }
+
+        uint32_t iQueueFamily = 0;
+        if (!choose_queue_family(&iQueueFamily, pContext->_instance, physicalDevice)) {
+            dbg_log_note("Device has no suitable queue family");
+            continue;
+        }
+
+        const uint32_t newScore = fGrade(physicalDevice, &features1_0, &properties1_0);
+        dbg_log_note("Device was scored %u", newScore);
+        if (newScore > bestScore) {
+            pContext->_physicalDevice = physicalDevice;
+            pContext->_iQueueFamily = iQueueFamily;
+            pContext->_memoryInfo = get_physical_device_memory_info(physicalDevice);
+            bestScore = newScore;
+        }
+    }
+
+    if (bestScore > 0) {
+        dbg_log_note(
+            "Chose device %p with queue family #%u",
+            (void*)pContext->_physicalDevice,
+            pContext->_iQueueFamily);
+        return CU_SUCCESS;
+    } else {
+        dbg_log_note("No suitable devies found");
+        return cu_error(CU_ERROR_NO_VALID_DEVICE);
+    }
 }
 
 static const char** get_device_extensions(
@@ -382,11 +628,10 @@ CuResult cu_context_init(const CuContextCreateInfo* const pCreateInfo)
     dbg_log_create(gContext._debugMessenger);
 #endif
 
-    PhysicalDeviceInfo physicalDeviceInfo = {};
-    cu_try_catch(choose_physical_device(&physicalDeviceInfo, gContext._instance));
-    gContext._physicalDevice = physicalDeviceInfo.handle;
-    gContext._memoryInfo = physicalDeviceInfo.memoryInfo;
-    gContext._iQueueFamily = physicalDeviceInfo.iQueueFamily;
+    const CuPhysicalDeviceGradeFn fGradePhysicalDevice = (pCreateInfo->fGradePhysicalDevice == nullptr)
+        ? &default_physical_device_grading_fn
+        : pCreateInfo->fGradePhysicalDevice;
+    cu_try_catch(context_choose_physical_device(&gContext, fGradePhysicalDevice));
 
     cu_try_catch_vk(create_device(pCreateInfo));
     dbg_log_create(gContext._device);

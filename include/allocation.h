@@ -23,14 +23,14 @@ typedef void CuAllocator;
  * @param[out] ppData A pointer to the mapped memory. Will be ignored if null.
  * @param[in out] pAllocator A pointer to the allocator. Must not be null.
  * @param pRequirements A pointer to the memory requirements. Must not be null.
- * @param mProperties A bitmap of the memory properties. Must not be 0.
+ * @param mMemoryTypes A bitmask of the memory types that may be used. Must not be 0.
  */
 typedef CuResult (*CuAllocateFn)(
     CuAllocation* pAllocation,
     void** ppData,
     CuAllocator* pAllocator,
     const VkMemoryRequirements* pRequirements,
-    VkMemoryPropertyFlags mProperties);
+    uint32_t mMemoryTypes);
 
 /**
  * @brief An allocator's free callback.
@@ -67,7 +67,7 @@ extern "C" {
  * @param[out] ppData A pointer to the mapped memory. Ignored if null.
  * @param mode The allocation mode.
  * @param pRequirements A pointer to the memory requirements. Must not be null.
- * @param mProperties A bitmap of the memory type properties. Must not be 0.
+ * @param mMemoryTypes A bitmask of the memory types that may be used. Must not be 0.
  */
 CU_NODISCARD_RESULT
 static inline CuResult mode_allocate(
@@ -75,10 +75,14 @@ static inline CuResult mode_allocate(
     void** const ppData,
     const CuAllocationMode mode,
     const VkMemoryRequirements* const pRequirements,
-    const VkMemoryPropertyFlags mProperties)
+    const uint32_t mMemoryTypes)
 {
+    // Keep the allocation safe to free if the allocator fails.
+    pAllocation->_memory = VK_NULL_HANDLE;
+    pAllocation->_offset = 0;
+
     return mode._pFns->_fAllocate(
-        pAllocation, ppData, mode._pAllocator, pRequirements, mProperties);
+        pAllocation, ppData, mode._pAllocator, pRequirements, mMemoryTypes);
 }
 
 /**

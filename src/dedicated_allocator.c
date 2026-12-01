@@ -2,7 +2,6 @@
 
 #include "allocation.h"
 #include "g_context.h"
-#include "physical_device.h"
 #include "result.h"
 #include "vk.h"
 
@@ -15,13 +14,16 @@ CuResult dedicated_allocator_allocate(
     void** const ppData,
     CuAllocator* const _pAllocator,
     const VkMemoryRequirements* const pRequirements,
-    const VkMemoryPropertyFlags mProperties)
+    const uint32_t mMemoryTypes)
 {
     (void)_pAllocator;
 
-    const uint32_t mMemoryTypes =
-        find_memory_types(&gContext._memoryInfo, mProperties, pRequirements->memoryTypeBits);
-    const uint32_t iMemoryType = __builtin_ctz(mMemoryTypes);
+    const uint32_t mMatching = mMemoryTypes & pRequirements->memoryTypeBits;
+    if (mMatching == 0) {
+        return cu_error(CU_ERROR_NO_MATCHING_MEMORY_TYPE);
+    }
+
+    const uint32_t iMemoryType = __builtin_ctz(mMatching);
 
     VkDeviceMemory memory = VK_NULL_HANDLE;
     cu_try(allocate_memory(&memory, pRequirements->size, iMemoryType));

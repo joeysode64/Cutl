@@ -153,9 +153,13 @@ CuResult create_buffer(
     const size_t z,
     const VkBufferUsageFlags usage,
     const CuAllocationMode mode,
-    const VkMemoryPropertyFlags mProperties)
+    const uint32_t mMemoryTypes)
 {
     CuResult result = CU_SUCCESS;
+
+    // Keep the buffer and allocation safe to destroy on failure.
+    *pBuffer = VK_NULL_HANDLE;
+    *pAllocation = (CuAllocation){};
 
     const VkBufferCreateInfo bufferCreateInfo = {
         .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
@@ -173,7 +177,7 @@ CuResult create_buffer(
     VkMemoryRequirements memoryRequirements = {};
     vkGetBufferMemoryRequirements(gContext._device, buffer, &memoryRequirements);
 
-    cu_try_catch(mode_allocate(pAllocation, ppData, mode, &memoryRequirements, mProperties));
+    cu_try_catch(mode_allocate(pAllocation, ppData, mode, &memoryRequirements, mMemoryTypes));
 
     cu_try_catch_vk(
         vkBindBufferMemory(gContext._device, buffer, pAllocation->_memory, pAllocation->_offset));

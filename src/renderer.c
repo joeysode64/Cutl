@@ -92,7 +92,12 @@ static CuResult renderer_create_images(
         mMemoryTypes &= memoryRequirements.memoryTypeBits;
     }
 
-    const uint32_t iMemoryType = __builtin_ctz(gContext._memoryInfo._mDeviceLocal & mMemoryTypes);
+    mMemoryTypes &= gContext._memoryInfo.mDevice;
+    if (mMemoryTypes == 0) {
+        return cu_error(CU_ERROR_NO_MATCHING_MEMORY_TYPE);
+    }
+
+    const uint32_t iMemoryType = __builtin_ctz(mMemoryTypes);
     cu_try(allocate_memory(&pRenderer->_imageMemory, size, iMemoryType));
     dbg_log_create(pRenderer->_imageMemory);
 
