@@ -9,8 +9,11 @@ typedef struct CuPhysicalDeviceMemoryInfo_T {
     /** @brief A bitmask of the device local memory types. */
     uint32_t mDevice;
 
-    /** @brief A bitmask of the host visible and host coherent memory types. */
+    /** @brief A bitmask fo the host visible memory types. */
     uint32_t mHost;
+
+    /** @brief A bitmask of the host visible and host coherent memory types. */
+    uint32_t mStatic;
 
     /** @brief A bitmask of the host visible, host coherent, and host cached memory types.. */
     uint32_t mReadback;

@@ -77,7 +77,6 @@ static inline CuResult mode_allocate(
     const VkMemoryRequirements* const pRequirements,
     const uint32_t mMemoryTypes)
 {
-    // Keep the allocation safe to free if the allocator fails.
     pAllocation->_memory = VK_NULL_HANDLE;
     pAllocation->_offset = 0;
 

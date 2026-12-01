@@ -8,6 +8,7 @@
 #include "result.h"
 #include "util.h"
 #include "vk.h"
+#include <vulkan/vulkan_core.h>
 
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
@@ -285,19 +286,27 @@ static CuPhysicalDeviceMemoryInfo get_physical_device_memory_info(const VkPhysic
     CuPhysicalDeviceMemoryInfo memoryInfo = {};
     for (uint32_t i = 0; i < memoryProperties.memoryTypeCount; i++) {
         const VkMemoryPropertyFlags flags = memoryProperties.memoryTypes[i].propertyFlags;
+        const uint32_t b = 1U << i;
 
         if (ones_match(flags, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
-            memoryInfo.mDevice |= 1U << i;
+            memoryInfo.mDevice |= b;
         }
 
-        constexpr VkMemoryPropertyFlags hostFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+        if (ones_match(flags, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)) {
+            memoryInfo.mHost |= b;
+        }
+
+        constexpr VkMemoryPropertyFlags staticFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
             | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-        if (ones_match(flags, hostFlags)) {
-            memoryInfo.mHost |= 1U << i;
+        if (ones_match(flags, staticFlags)) {
+            memoryInfo.mStatic |= b;
         }
 
-        if (ones_match(flags, hostFlags | VK_MEMORY_PROPERTY_HOST_CACHED_BIT)) {
-            memoryInfo.mReadback |= 1U << i;
+        constexpr VkMemoryPropertyFlags readbackFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+            | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+            | VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+        if (ones_match(flags, readbackFlags)) {
+            memoryInfo.mStatic |= b;
         }
     }
 

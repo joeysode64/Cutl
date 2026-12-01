@@ -1,7 +1,6 @@
 #pragma once
 
 #include "allocation.h"
-#include "physical_device.h"
 #include "result.h"
 
 #include <stddef.h>
@@ -18,18 +17,12 @@ typedef struct CuArenaSlot_T {
 
     /** @brief The number of bytes already used in the slot. */
     VkDeviceSize _used;
-
-    /**
-     * @brief The index of the slot's memory type.
-     * @note Only valid if the slot is allocated.
-     */
-    uint32_t _iMemoryType;
 } CuArenaSlot;
 
 /** @brief A Vulkan memory arena allocator. */
 typedef struct CuArena_T {
     /** @brief The allocation slots. */
-    CuArenaSlot _slots[CU_N_MEMORY_TYPES];
+    CuArenaSlot _slots[VK_MAX_MEMORY_TYPES];
 
     /** @brief The size of the arena's slots. */
     VkDeviceSize _size;

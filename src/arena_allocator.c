@@ -14,62 +14,33 @@
 /**
  * @brief Returns whether the arena slot has room for the allocation.
  * @param[in] pArena A pointer to the arena. Must not be null.
- * @param[in] pSlot A pointer to the arena's slot. Must not be null.
- * @param size The allocation's size in bytes.
- * @param align The allocation's alignment in bytes. Must be a power of 2.
+ * @param i The index of the arena slot. Must be less than `VK_MAX_MEMORY_TYPES`.
+ * @param z The size of the allocation in bytes.
  * @note An unallocated slot is always considered to have room.
  */
-static bool does_arena_slot_have_room(
-    const CuArena* const pArena,
-    const CuArenaSlot* const pSlot,
-    const uint64_t size,
-    const uint64_t align)
+static bool does_arena_slot_have_room(const CuArena* pArena, const size_t i, const size_t z)
 {
-    return (pSlot->_memory == VK_NULL_HANDLE) ||
-           (align_up(pSlot->_used, align) + size <= pArena->_size);
-}
-
-/**
- * @brief Finds the arena's slot for the memory type.
- * @param[in] pArena A pointer to the arena. Must not be null.
- * @param iMemoryType The index of the memory type.
- * @return The slot with the memory type, the first unallocated slot if there isn't one, or null if
- * every slot is allocated with a different memory type.
- */
-static CuArenaSlot* find_slot(CuArena* const pArena, const uint32_t iMemoryType)
-{
-    for (size_t i = 0; i < CU_N_MEMORY_TYPES; i++) {
-        CuArenaSlot* const pSlot = &pArena->_slots[i];
-
-        // Slots are allocated in order, so no later slot can have the memory type.
-        if (pSlot->_memory == VK_NULL_HANDLE || pSlot->_iMemoryType == iMemoryType) {
-            return pSlot;
-        }
-    }
-
-    return nullptr;
+    const CuArenaSlot* const pSlot = &pArena->_slots[i];
+    return (pSlot->_memory == VK_NULL_HANDLE) || (pSlot->_used + z < pArena->_size);
 }
 
 /**
  * @brief Allocates the arena slot.
- * @param[in] pArena A pointer to the arena. Must not be null.
- * @param[in out] pSlot A pointer to the arena's slot. Must not be null.
- * @param iMemoryType The index of the memory type.
- * @note The slot's memory is mapped if its memory type is in the context's host memory types.
+ * @param[in out] pArena A pointer to the arena. Must not be null.
+ * @param i The index of the arena slot and memory type. Must be less than `VK_MAX_MEMORY_TYPES`.
+ * @note The slot's memory is mapped if its memory type is host visible.
  */
 CU_NODISCARD_RESULT
-static CuResult
-allocate_slot(const CuArena* const pArena, CuArenaSlot* const pSlot, const uint32_t iMemoryType)
+static CuResult allocate_slot(CuArena* const pArena, const size_t i)
 {
-    cu_try(allocate_memory(&pSlot->_memory, pArena->_size, iMemoryType));
-    pSlot->_pData = nullptr;
-    pSlot->_used = 0;
-    pSlot->_iMemoryType = iMemoryType;
+    CuArenaSlot* const pSlot = &pArena->_slots[i];
 
-    if (ones_overlap(gContext._memoryInfo.mHost, 1U << iMemoryType)) {
+    cu_try(allocate_memory(&pSlot->_memory, pArena->_size, i));
+    if (ones_overlap(gContext._memoryInfo.mHost, 1u << i)) {
         cu_try_vk(
             vkMapMemory(gContext._device, pSlot->_memory, 0, pArena->_size, 0, &pSlot->_pData));
     }
+    pSlot->_used = 0;
 
     return CU_SUCCESS;
 }
@@ -78,9 +49,8 @@ allocate_slot(const CuArena* const pArena, CuArenaSlot* const pSlot, const uint3
  * @brief Allocates data from the arena slot into the allocation.
  * @param[out] pAllocation A pointer to the allocation. Must not be null.
  * @param[out] ppData A pointer to the mapped data. Ignored if null or if the slot isn't mapped.
- * @param[in] pArena A pointer to the arena. Must not be null.
- * @param[in out] pSlot A pointer to the arena's slot. Must not be null.
- * @param iMemoryType The index of the memory type.
+ * @param[in out] pArena A pointer to the arena. Must not be null.
+ * @param i The index of the arena slot and memory type. Must be less than `VK_MAX_MEMORY_TYPES`.
  * @param size The allocation's size in bytes.
  * @param align The allocation's alignment in bytes. Must be a power of 2.
  * @note This will allocate the slot if it hasn't been already.
@@ -89,14 +59,15 @@ CU_NODISCARD_RESULT
 static CuResult allocate_to_slot(
     CuAllocation* const pAllocation,
     void** const ppData,
-    const CuArena* const pArena,
-    CuArenaSlot* const pSlot,
-    const uint32_t iMemoryType,
+    CuArena* const pArena,
+    const size_t i,
     const uint64_t size,
     const uint64_t align)
 {
+    CuArenaSlot* const pSlot = &pArena->_slots[i];
+
     if (pSlot->_memory == VK_NULL_HANDLE) {
-        cu_try(allocate_slot(pArena, pSlot, iMemoryType));
+        cu_try(allocate_slot(pArena, i));
     }
 
     const uint64_t offset = align_up(pSlot->_used, align);
@@ -115,7 +86,7 @@ static CuResult allocate_to_slot(
 
 CuResult cu_arena_create(CuArena* const pArena, const size_t size)
 {
-    for (size_t i = 0; i < CU_N_MEMORY_TYPES; i++) {
+    for (size_t i = 0; i < VK_MAX_MEMORY_TYPES; i++) {
         pArena->_slots[i]._memory = VK_NULL_HANDLE;
     }
     pArena->_size = size;
@@ -125,7 +96,7 @@ CuResult cu_arena_create(CuArena* const pArena, const size_t size)
 
 void cu_arena_destroy(CuArena* const pArena)
 {
-    for (size_t i = 0; i < CU_N_MEMORY_TYPES; i++) {
+    for (size_t i = 0; i < VK_MAX_MEMORY_TYPES; i++) {
         vkFreeMemory(gContext._device, pArena->_slots[i]._memory, nullptr);
     }
 }
@@ -136,7 +107,7 @@ CuResult arena_allocate(
     void** const ppData,
     CuAllocator* const pAllocator,
     const VkMemoryRequirements* const pRequirements,
-    const uint32_t mMemoryTypes)
+    uint32_t mMemoryTypes)
 {
     CuArena* const pArena = (CuArena*)pAllocator;
 
@@ -144,26 +115,18 @@ CuResult arena_allocate(
         return cu_error(CU_ERROR_ARENA_TOO_SMALL);
     }
 
-    uint32_t mMatching = mMemoryTypes & pRequirements->memoryTypeBits;
-    if (mMatching == 0) {
-        return cu_error(CU_ERROR_NO_MATCHING_MEMORY_TYPE);
-    }
-
     // Find the first suitable slot that has room.
-    while (mMatching != 0) {
-        const uint32_t iMemoryType = __builtin_ctz(mMatching);
-        mMatching &= ~(1U << iMemoryType);
+    mMemoryTypes &= pRequirements->memoryTypeBits;
+    while (mMemoryTypes != 0) {
+        const uint32_t i = __builtin_ctz(mMemoryTypes);
+        mMemoryTypes &= ~(1U << i);
 
-        CuArenaSlot* const pSlot = find_slot(pArena, iMemoryType);
-        if (pSlot != nullptr &&
-            does_arena_slot_have_room(
-                pArena, pSlot, pRequirements->size, pRequirements->alignment)) {
+        if (does_arena_slot_have_room(pArena, i, pRequirements->size)) {
             return allocate_to_slot(
                 pAllocation,
                 ppData,
-                pArena,
-                pSlot,
-                iMemoryType,
+                (CuArena*)pAllocator,
+                i,
                 pRequirements->size,
                 pRequirements->alignment);
         }
