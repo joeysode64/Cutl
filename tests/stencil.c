@@ -68,7 +68,8 @@ int main()
     CuSpirV frag = {};
     query(cu_spirv_read_from_file(&frag, "tests/shaders/stencil.frag.spv"));
 
-    CuGraphicsPipelineCreateInfo graphicsPipelineCreateInfo = CU_DEFAULT_GRAPHICS_PIPELINE_CREATE_INFO;
+    CuGraphicsPipelineCreateInfo graphicsPipelineCreateInfo =
+        CU_DEFAULT_GRAPHICS_PIPELINE_CREATE_INFO;
     graphicsPipelineCreateInfo.pVert = vert.data;
     graphicsPipelineCreateInfo.nVert = vert.n;
     graphicsPipelineCreateInfo.pFrag = frag.data;
@@ -79,24 +80,27 @@ int main()
     graphicsPipelineCreateInfo.enableStencil = true;
 
     // Marks the sweeping triangle's area in the stencil buffer.
-    graphicsPipelineCreateInfo.stencilFront = stencil_state(VK_COMPARE_OP_ALWAYS, VK_STENCIL_OP_REPLACE);
+    graphicsPipelineCreateInfo.stencilFront =
+        stencil_state(VK_COMPARE_OP_ALWAYS, VK_STENCIL_OP_REPLACE);
     graphicsPipelineCreateInfo.stencilBack = graphicsPipelineCreateInfo.stencilFront;
     CuGraphicsPipeline maskPipeline = {};
     query(cu_graphics_pipeline_create(&maskPipeline, &graphicsPipelineCreateInfo, pipelineLayout));
 
     // Draws only outside the marked area.
-    graphicsPipelineCreateInfo.stencilFront = stencil_state(VK_COMPARE_OP_NOT_EQUAL, VK_STENCIL_OP_KEEP);
+    graphicsPipelineCreateInfo.stencilFront =
+        stencil_state(VK_COMPARE_OP_NOT_EQUAL, VK_STENCIL_OP_KEEP);
     graphicsPipelineCreateInfo.stencilBack = graphicsPipelineCreateInfo.stencilFront;
     CuGraphicsPipeline outsidePipeline = {};
-    query(cu_graphics_pipeline_create(
-        &outsidePipeline, &graphicsPipelineCreateInfo, pipelineLayout));
+    query(
+        cu_graphics_pipeline_create(&outsidePipeline, &graphicsPipelineCreateInfo, pipelineLayout));
 
     // Draws only inside the marked area.
-    graphicsPipelineCreateInfo.stencilFront = stencil_state(VK_COMPARE_OP_EQUAL, VK_STENCIL_OP_KEEP);
+    graphicsPipelineCreateInfo.stencilFront =
+        stencil_state(VK_COMPARE_OP_EQUAL, VK_STENCIL_OP_KEEP);
     graphicsPipelineCreateInfo.stencilBack = graphicsPipelineCreateInfo.stencilFront;
     CuGraphicsPipeline insidePipeline = {};
-    query(cu_graphics_pipeline_create(
-        &insidePipeline, &graphicsPipelineCreateInfo, pipelineLayout));
+    query(
+        cu_graphics_pipeline_create(&insidePipeline, &graphicsPipelineCreateInfo, pipelineLayout));
 
     // Holds the sweeping triangle, a fullscreen triangle, and the hidden triangle, in that order.
     CuDynamicBuffer vertexBuffer = {};

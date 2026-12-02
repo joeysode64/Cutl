@@ -8,7 +8,6 @@
 #include "result.h"
 #include "util.h"
 #include "vk.h"
-#include <vulkan/vulkan_core.h>
 
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
@@ -152,7 +151,11 @@ static VkResult create_instance(const CuContextCreateInfo* const pCreateInfo)
     return vkCreateInstance(&createInfo, nullptr, &gContext._instance);
 }
 
-static uint32_t default_physical_device_grading_fn(const VkPhysicalDevice _physicalDevice, const VkPhysicalDeviceFeatures2* const _pFeatures, const VkPhysicalDeviceProperties2* const pProperties) {
+static uint32_t default_physical_device_grading_fn(
+    const VkPhysicalDevice _physicalDevice,
+    const VkPhysicalDeviceFeatures2* const _pFeatures,
+    const VkPhysicalDeviceProperties2* const pProperties)
+{
     (void)_physicalDevice;
     (void)_pFeatures;
 
@@ -279,7 +282,9 @@ static bool choose_queue_family(
 }
 
 /** @brief Returns the physical device's memory info. */
-static CuPhysicalDeviceMemoryInfo get_physical_device_memory_info(const VkPhysicalDevice physicalDevice) {
+static CuPhysicalDeviceMemoryInfo get_physical_device_memory_info(
+    const VkPhysicalDevice physicalDevice)
+{
     VkPhysicalDeviceMemoryProperties memoryProperties = {};
     vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memoryProperties);
 
@@ -296,15 +301,15 @@ static CuPhysicalDeviceMemoryInfo get_physical_device_memory_info(const VkPhysic
             memoryInfo.mHost |= b;
         }
 
-        constexpr VkMemoryPropertyFlags staticFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
-            | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        constexpr VkMemoryPropertyFlags staticFlags =
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
         if (ones_match(flags, staticFlags)) {
             memoryInfo.mStatic |= b;
         }
 
-        constexpr VkMemoryPropertyFlags readbackFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
-            | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
-            | VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+        constexpr VkMemoryPropertyFlags readbackFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                                        VK_MEMORY_PROPERTY_HOST_COHERENT_BIT |
+                                                        VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
         if (ones_match(flags, readbackFlags)) {
             memoryInfo.mStatic |= b;
         }
@@ -370,7 +375,7 @@ CuResult context_choose_physical_device(
         vkGetPhysicalDeviceProperties2(physicalDevice, &properties1_0);
 
         dbg_log_note(
-            "Querying device %p (%s):",(void*)physicalDevice, properties1_0.properties.deviceName);
+            "Querying device %p (%s):", (void*)physicalDevice, properties1_0.properties.deviceName);
 
         if (!is_physical_device_suitable(physicalDevice)) {
             dbg_log_note("Device not suitable");
@@ -637,9 +642,9 @@ CuResult cu_context_init(const CuContextCreateInfo* const pCreateInfo)
     dbg_log_create(gContext._debugMessenger);
 #endif
 
-    const CuPhysicalDeviceGradeFn fGradePhysicalDevice = (pCreateInfo->fGradePhysicalDevice == nullptr)
-        ? &default_physical_device_grading_fn
-        : pCreateInfo->fGradePhysicalDevice;
+    const CuPhysicalDeviceGradeFn fGradePhysicalDevice =
+        (pCreateInfo->fGradePhysicalDevice == nullptr) ? &default_physical_device_grading_fn
+                                                       : pCreateInfo->fGradePhysicalDevice;
     cu_try_catch(context_choose_physical_device(&gContext, fGradePhysicalDevice));
 
     cu_try_catch_vk(create_device(pCreateInfo));

@@ -29,4 +29,7 @@ constexpr size_t CU_N_MEMORY_TYPES = sizeof(CuPhysicalDeviceMemoryInfo) / sizeof
  * @param pProperties A pointer to the physical device's propery chain (1.0, 1.1, etc.).
  * @return A score for the physical device. Higher score means more preferrable, 0 means unusable.
  */
-typedef uint32_t(*CuPhysicalDeviceGradeFn)(VkPhysicalDevice physicalDevice, const VkPhysicalDeviceFeatures2* pFeatures, const VkPhysicalDeviceProperties2* pProperties);
+typedef uint32_t (*CuPhysicalDeviceGradeFn)(
+    VkPhysicalDevice physicalDevice,
+    const VkPhysicalDeviceFeatures2* pFeatures,
+    const VkPhysicalDeviceProperties2* pProperties);

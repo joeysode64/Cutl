@@ -28,11 +28,7 @@ CuResult cu_image_create(
     VkMemoryRequirements memoryRequirements = {};
     vkGetImageMemoryRequirements(gContext._device, pImage->_image, &memoryRequirements);
     cu_try_catch(mode_allocate(
-        &pImage->_allocation,
-        nullptr,
-        mode,
-        &memoryRequirements,
-        gContext._memoryInfo.mDevice));
+        &pImage->_allocation, nullptr, mode, &memoryRequirements, gContext._memoryInfo.mDevice));
 
     cu_try_catch_vk(vkBindImageMemory(
         gContext._device,
