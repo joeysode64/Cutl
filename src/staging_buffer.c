@@ -36,7 +36,7 @@ FAIL:
 
 void cu_staging_buffer_destroy(CuStagingBuffer* const pStagingBuffer, const CuAllocationMode mode)
 {
-    mode_free(&pStagingBuffer->_allocation, mode);
+    cu_mode_free(&pStagingBuffer->_allocation, mode);
     vkDestroyBuffer(gContext._device, pStagingBuffer->_buffer, nullptr);
 }
 

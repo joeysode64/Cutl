@@ -177,7 +177,7 @@ CuResult create_buffer(
     VkMemoryRequirements memoryRequirements = {};
     vkGetBufferMemoryRequirements(gContext._device, buffer, &memoryRequirements);
 
-    cu_try_catch(mode_allocate(pAllocation, ppData, mode, &memoryRequirements, mMemoryTypes));
+    cu_try_catch(cu_mode_allocate(pAllocation, ppData, mode, &memoryRequirements, mMemoryTypes));
 
     cu_try_catch_vk(
         vkBindBufferMemory(gContext._device, buffer, pAllocation->_memory, pAllocation->_offset));
@@ -188,7 +188,7 @@ CuResult create_buffer(
 
 FAIL:
     vkDestroyBuffer(gContext._device, buffer, nullptr);
-    mode_free(pAllocation, mode);
+    cu_mode_free(pAllocation, mode);
     return result;
 }
 

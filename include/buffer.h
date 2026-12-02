@@ -18,4 +18,4 @@
  * @brief Returns the a pointer to the buffer's mapped memory.
  * @param[in] pBuffer A pointer to the buffer.
  */
-#define cu_buffer_get_mapped_memory(pBuffer) ((pBuffer)->_pData)
+#define cu_buffer_get_data(pBuffer) ((pBuffer)->_pData)

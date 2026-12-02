@@ -36,6 +36,6 @@ FAIL:
 
 void cu_static_buffer_destroy(CuStaticBuffer* const pStaticBuffer, const CuAllocationMode mode)
 {
-    mode_free(&pStaticBuffer->_allocation, mode);
+    cu_mode_free(&pStaticBuffer->_allocation, mode);
     vkDestroyBuffer(gContext._device, pStaticBuffer->_buffer, nullptr);
 }

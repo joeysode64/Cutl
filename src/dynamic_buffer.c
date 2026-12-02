@@ -40,7 +40,7 @@ FAIL:
 void cu_dynamic_buffer_destroy(CuDynamicBuffer* const pDynamicBuffer, const CuAllocationMode mode)
 {
     vkDestroyBuffer(gContext._device, pDynamicBuffer->_buffer, nullptr);
-    mode_free(&pDynamicBuffer->_allocation, mode);
+    cu_mode_free(&pDynamicBuffer->_allocation, mode);
 }
 
 void cu_dynamic_buffer_get_data_frame(

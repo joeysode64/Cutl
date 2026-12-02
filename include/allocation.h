@@ -70,7 +70,7 @@ extern "C" {
  * @param mMemoryTypes A bitmask of the memory types that may be used. Must not be 0.
  */
 CU_NODISCARD_RESULT
-static inline CuResult mode_allocate(
+static inline CuResult cu_mode_allocate(
     CuAllocation* const pAllocation,
     void** const ppData,
     const CuAllocationMode mode,
@@ -89,7 +89,7 @@ static inline CuResult mode_allocate(
  * @param[in out] pAllocation A pointer to the allocation. Must not be null.
  * @param mode The allocation mode.
  */
-static inline void mode_free(CuAllocation* const pAllocation, const CuAllocationMode mode)
+static inline void cu_mode_free(CuAllocation* const pAllocation, const CuAllocationMode mode)
 {
     mode._pFns->_fFree(pAllocation, mode._pAllocator);
 }

@@ -27,7 +27,7 @@ CuResult cu_image_create(
 
     VkMemoryRequirements memoryRequirements = {};
     vkGetImageMemoryRequirements(gContext._device, pImage->_image, &memoryRequirements);
-    cu_try_catch(mode_allocate(
+    cu_try_catch(cu_mode_allocate(
         &pImage->_allocation, nullptr, mode, &memoryRequirements, gContext._memoryInfo.mDevice));
 
     cu_try_catch_vk(vkBindImageMemory(
@@ -52,7 +52,7 @@ void cu_image_destroy(CuImage* const pImage, const CuAllocationMode mode)
 {
     vkDestroyImageView(gContext._device, pImage->_imageView, nullptr);
     vkDestroyImage(gContext._device, pImage->_image, nullptr);
-    mode_free(&pImage->_allocation, mode);
+    cu_mode_free(&pImage->_allocation, mode);
 }
 
 void cu_image_start_rendering(
