@@ -304,14 +304,14 @@ static CuPhysicalDeviceMemoryInfo get_physical_device_memory_info(
         constexpr VkMemoryPropertyFlags staticFlags =
             VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
         if (ones_match(flags, staticFlags)) {
-            memoryInfo.mStatic |= b;
+            memoryInfo.mDynamic |= b;
         }
 
         constexpr VkMemoryPropertyFlags readbackFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
                                                         VK_MEMORY_PROPERTY_HOST_COHERENT_BIT |
                                                         VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
         if (ones_match(flags, readbackFlags)) {
-            memoryInfo.mStatic |= b;
+            memoryInfo.mReadback |= b;
         }
     }
 
@@ -394,6 +394,10 @@ CuResult context_choose_physical_device(
             pContext->_physicalDevice = physicalDevice;
             pContext->_iQueueFamily = iQueueFamily;
             pContext->_memoryInfo = get_physical_device_memory_info(physicalDevice);
+            dbg_log_note("Device local memory types: 0x%.8X", pContext->_memoryInfo.mDevice);
+            dbg_log_note("Host visible memory types: 0x%.8X", pContext->_memoryInfo.mHost);
+            dbg_log_note("Dynamic memory types: 0x%.8X", pContext->_memoryInfo.mDynamic);
+            dbg_log_note("Readback memory types: 0x%.8X", pContext->_memoryInfo.mReadback);
             bestScore = newScore;
         }
     }

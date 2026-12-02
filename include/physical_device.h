@@ -13,7 +13,7 @@ typedef struct CuPhysicalDeviceMemoryInfo_T {
     uint32_t mHost;
 
     /** @brief A bitmask of the host visible and host coherent memory types. */
-    uint32_t mStatic;
+    uint32_t mDynamic;
 
     /** @brief A bitmask of the host visible, host coherent, and host cached memory types.. */
     uint32_t mReadback;
