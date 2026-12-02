@@ -1,7 +1,10 @@
+#include "buffer.h"
 #include "cutl.h"
+#include "task.h"
 #include "test.h"
 
 #include <stdint.h>
+#include <vulkan/vulkan_core.h>
 
 #define N 64
 
@@ -22,17 +25,13 @@ int main()
     query(cu_compute_pipeline_create(&computePipeline, pipelineLayout, comp.data, comp.n));
     cu_spirv_destroy(&comp);
 
-    CuDynamicBuffer buffer = {};
-    query(cu_dynamic_buffer_create(
+    CuReadbackBuffer buffer = {};
+    query(cu_readback_buffer_create(
         &buffer,
-        1,
         N * sizeof(float),
-        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
         CU_DEDICATED_ALLOCATOR_MODE));
-
-    void* pData = nullptr;
-    VkDeviceAddress address = 0;
-    cu_dynamic_buffer_get_data_frame(&buffer, &pData, &address, 0);
+    void* pData = cu_buffer_get_data(&buffer);
+    VkDeviceAddress address = cu_buffer_get_address(&buffer);
 
     float* values = (float*)pData;
     for (int i = 0; i < N; i++) {
@@ -43,10 +42,11 @@ int main()
     query(cu_task_create(&task));
 
     query(cu_task_begin(&task));
+    const VkCommandBuffer commandBuffer = cu_task_get_command_buffer(&task);
     cu_cmd_bind_compute_pipeline(cu_task_get_command_buffer(&task), computePipeline);
     cu_cmd_write_push_constants(
-        cu_task_get_command_buffer(&task), pipelineLayout, &address, sizeof(address), 0);
-    cu_cmd_dispatch(cu_task_get_command_buffer(&task), 1, 1, 1);
+        commandBuffer, pipelineLayout, &address, sizeof(address), 0);
+    cu_cmd_dispatch(commandBuffer, 1, 1, 1);
     query(cu_task_submit(&task));
 
     cu_task_await(&task, 2'000'000'000);
@@ -59,7 +59,7 @@ int main()
 
     cu_context_wait_for_idle();
     cu_task_destroy(&task);
-    cu_dynamic_buffer_destroy(&buffer, CU_DEDICATED_ALLOCATOR_MODE);
+    cu_readback_buffer_destroy(&buffer, CU_DEDICATED_ALLOCATOR_MODE);
     cu_compute_pipeline_destroy(computePipeline);
     cu_pipeline_layout_destroy(pipelineLayout);
     cu_context_terminate();
