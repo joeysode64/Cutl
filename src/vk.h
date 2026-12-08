@@ -77,7 +77,6 @@ constexpr uint64_t TIMEOUT_NANOS = 2'000'000'000;
 /** @brief The instance extensions. */
 static const char* const INSTANCE_EXTENSIONS[] = {
     "VK_KHR_surface",
-    "VK_EXT_headless_surface",
 #if ON_APPLE
     "VK_KHR_portability_enumeration",
     "VK_EXT_metal_surface",

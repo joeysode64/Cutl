@@ -172,8 +172,8 @@ extern "C" {
  * @brief Creates the renderer.
  * @param[out] pRenderer A pointer to the renderer. Must not be null.
  * @param pCreateInfo A pointer to the create info. Must not be null.
- * @param pWindow A pointer to the window target. If null, the renderer is headless. Must outlive
- * the renderer.
+ * @param pWindow A pointer to the window target. If null, the renderer is headless (requires
+ * 'VK_EXT_headless_surface'). Must outlive the renderer.
  * @note On failure, the renderer is destroyed automatically.
  */
 CU_NODISCARD_RESULT
