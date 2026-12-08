@@ -157,8 +157,8 @@
 #define AUTO_FREE __attribute__((cleanup(auto_free_)))
 
 /** @brief The `AUTO_FREE` callback. */
-static inline void auto_free_(void* pp)
+static inline void auto_free_(const void* pp)
 {
-    void* const p = *(void**)pp;
+    void* const p = *(void* const*)pp;
     free(p);
 }

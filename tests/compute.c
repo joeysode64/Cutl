@@ -4,7 +4,6 @@
 #include "test.h"
 
 #include <stdint.h>
-#include <vulkan/vulkan_core.h>
 
 #define N 64
 
@@ -26,10 +25,7 @@ int main()
     cu_spirv_destroy(&comp);
 
     CuReadbackBuffer buffer = {};
-    query(cu_readback_buffer_create(
-        &buffer,
-        N * sizeof(float),
-        CU_DEDICATED_ALLOCATOR_MODE));
+    query(cu_readback_buffer_create(&buffer, N * sizeof(float), CU_DEDICATED_ALLOCATOR_MODE));
     void* pData = cu_buffer_get_data(&buffer);
     VkDeviceAddress address = cu_buffer_get_address(&buffer);
 
@@ -44,8 +40,7 @@ int main()
     query(cu_task_begin(&task));
     const VkCommandBuffer commandBuffer = cu_task_get_command_buffer(&task);
     cu_cmd_bind_compute_pipeline(cu_task_get_command_buffer(&task), computePipeline);
-    cu_cmd_write_push_constants(
-        commandBuffer, pipelineLayout, &address, sizeof(address), 0);
+    cu_cmd_write_push_constants(commandBuffer, pipelineLayout, &address, sizeof(address), 0);
     cu_cmd_dispatch(commandBuffer, 1, 1, 1);
     query(cu_task_submit(&task));
 

@@ -74,7 +74,7 @@ static bool get_debug_messenger_fns()
 }
 
 /** @brief Creates the global context's debug messenger. */
-static VkResult create_debug_messenger()
+static VkResult context_create_debug_messenger()
 {
     cu_assert(get_debug_messenger_fns(), VK_ERROR_EXTENSION_NOT_PRESENT);
 
@@ -95,40 +95,62 @@ static VkResult create_debug_messenger()
 }
 #endif
 
-static const char** get_instance_extensions(
-    uint32_t* pnExtensions,
-    const char* const* const pExtensions,
-    const uint32_t nExtensions)
+/**
+ * @brief Returns a list of the string arrays merged.
+ * @param pA A pointer to the first string array.
+ * @param nA The number of strings in the first string array.
+ * @param pB A pointer to the second string array.
+ * @param nB The number of strings in the second string array.
+ * @warning The returned pointer must be freed if not null.
+ * @return A pointer to the merged list, or null on failure.
+ */
+static const char** make_merged_string_array(
+    const char* const* const pA,
+    const uint32_t nA,
+    const char* const* const pB,
+    const uint32_t nB)
 {
-    const char** const p = calloc(N_INSTANCE_EXTENSIONS + nExtensions, sizeof(*p));
+    const char** const p = malloc(sizeof(char**) * (nA + nB));
+    if (p == nullptr)
+        return nullptr;
 
-    memcpy(p, INSTANCE_EXTENSIONS, N_INSTANCE_EXTENSIONS * sizeof(*p));
-    if (pExtensions != nullptr) {
-        memcpy(p + N_INSTANCE_EXTENSIONS, pExtensions, nExtensions * sizeof(*p));
-    }
+    if (nA > 0)
+        memcpy(p, pA, sizeof(char**) * nA);
+    if (nB > 0)
+        memcpy(p + nA, pB, sizeof(char**) * nB);
 
-    *pnExtensions = N_INSTANCE_EXTENSIONS + nExtensions;
     return p;
 }
 
 /**
  * @brief Creates the global context's Vulkan instance.
- * @param pCreateInfo A pointer to the context's create info. Must not be null.
+ * @param appName The application's name.
+ * @param appVersion The application's version.
+ * @param pExtensions A pointer to the user-provided instance extensions.
+ * @param nExtensions The number of user-provided isntance extensions.
  */
-static VkResult create_instance(const CuContextCreateInfo* const pCreateInfo)
+static CuResult context_create_instance(
+    const char* const appName,
+    const uint32_t appVersion,
+    const char* const* const pUserExtensions,
+    const uint32_t nUserExtensions)
 {
+    const char* const* const pExtensions AUTO_FREE = make_merged_string_array(
+        INSTANCE_EXTENSIONS, N_INSTANCE_EXTENSIONS, pUserExtensions, nUserExtensions);
+    if (pExtensions == nullptr) {
+        return cu_error(CU_ERROR_BAD_ALLOC);
+    }
+    const uint32_t nExtensions = N_INSTANCE_EXTENSIONS + nUserExtensions;
+
     const VkApplicationInfo appInfo = {
         .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
         .pNext = nullptr,
-        .pApplicationName = pCreateInfo->appName,
-        .applicationVersion = pCreateInfo->appVersion,
+        .pApplicationName = appName,
+        .applicationVersion = appVersion,
         .pEngineName = "Cutl",
         .engineVersion = cu_version_vk_version(&CU_VERSION),
         .apiVersion = VK_API_VERSION_1_4,
     };
-    uint32_t nExtensions = 0;
-    const char* const* pExtenisons AUTO_FREE = get_instance_extensions(
-        &nExtensions, pCreateInfo->pInstanceExtensions, pCreateInfo->nInstanceExtensions);
     const VkInstanceCreateInfo createInfo = {
         .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
         .pNext = nullptr,
@@ -146,9 +168,9 @@ static VkResult create_instance(const CuContextCreateInfo* const pCreateInfo)
         .ppEnabledLayerNames = nullptr,
 #endif
         .enabledExtensionCount = nExtensions,
-        .ppEnabledExtensionNames = pExtenisons,
+        .ppEnabledExtensionNames = pExtensions,
     };
-    return vkCreateInstance(&createInfo, nullptr, &gContext._instance);
+    return cu_vk_result(vkCreateInstance(&createInfo, nullptr, &gContext._instance));
 }
 
 static uint32_t default_physical_device_grading_fn(
@@ -170,14 +192,18 @@ static uint32_t default_physical_device_grading_fn(
 }
 
 /** @brief Returns whether the physical device supports all the extensions. */
-static bool does_physical_device_support_extensions(const VkPhysicalDevice physicalDevice)
+static bool does_physical_device_support_extensions(
+    const VkPhysicalDevice physicalDevice,
+    const char* const* const pExtensions,
+    const uint32_t nExtensions)
 {
     Enumerator(VkExtensionProperties) extensions ENUMERATOR_AUTO_FREE = {};
     enumerate(extensions, false, vkEnumerateDeviceExtensionProperties, physicalDevice, nullptr);
-    for (uint32_t i = 0; i < N_DEVICE_EXTENSIONS; i++) {
+
+    for (uint32_t i = 0; i < nExtensions; i++) {
         bool found = false;
         for (uint32_t j = 0; j < extensions.n; j++) {
-            if (strcmp(DEVICE_EXTENSIONS[i], extensions.p[j].extensionName) == 0) {
+            if (strcmp(pExtensions[i], extensions.p[j].extensionName) == 0) {
                 found = true;
                 break;
             }
@@ -226,9 +252,12 @@ static bool does_physical_device_support_features(const VkPhysicalDevice physica
 }
 
 /** @brief Returns whether the physical device is suitable. */
-static bool is_physical_device_suitable(const VkPhysicalDevice physicalDevice)
+static bool is_physical_device_suitable(
+    const VkPhysicalDevice physicalDevice,
+    const char* const* const pExtensions,
+    const uint32_t nExtensions)
 {
-    return does_physical_device_support_extensions(physicalDevice) &&
+    return does_physical_device_support_extensions(physicalDevice, pExtensions, nExtensions) &&
            does_physical_device_support_features(physicalDevice);
 }
 
@@ -318,13 +347,14 @@ static CuPhysicalDeviceMemoryInfo get_physical_device_memory_info(
     return memoryInfo;
 }
 
-/** @brief Chooses the best-fit physical device for the context. */
-CuResult context_choose_physical_device(
-    CuContext* const pContext,
-    const CuPhysicalDeviceGradeFn fGrade)
+/** @brief Chooses the best-fit physical device for the global context. */
+static CuResult context_choose_physical_device(
+    const CuPhysicalDeviceGradeFn fGrade,
+    const char* const* const pExtensions,
+    const uint32_t nExtensions)
 {
     Enumerator(VkPhysicalDevice) physicalDevices ENUMERATOR_AUTO_FREE = {};
-    enumerate_cu(physicalDevices, vkEnumeratePhysicalDevices, pContext->_instance);
+    enumerate_cu(physicalDevices, vkEnumeratePhysicalDevices, gContext._instance);
 
     uint32_t bestScore = 0;
     for (uint32_t i = 0; i < physicalDevices.n; i++) {
@@ -377,13 +407,13 @@ CuResult context_choose_physical_device(
         dbg_log_note(
             "Querying device %p (%s):", (void*)physicalDevice, properties1_0.properties.deviceName);
 
-        if (!is_physical_device_suitable(physicalDevice)) {
+        if (!is_physical_device_suitable(physicalDevice, pExtensions, nExtensions)) {
             dbg_log_note("Device not suitable");
             continue;
         }
 
         uint32_t iQueueFamily = 0;
-        if (!choose_queue_family(&iQueueFamily, pContext->_instance, physicalDevice)) {
+        if (!choose_queue_family(&iQueueFamily, gContext._instance, physicalDevice)) {
             dbg_log_note("Device has no suitable queue family");
             continue;
         }
@@ -391,13 +421,13 @@ CuResult context_choose_physical_device(
         const uint32_t newScore = fGrade(physicalDevice, &features1_0, &properties1_0);
         dbg_log_note("Device was scored %u", newScore);
         if (newScore > bestScore) {
-            pContext->_physicalDevice = physicalDevice;
-            pContext->_iQueueFamily = iQueueFamily;
-            pContext->_memoryInfo = get_physical_device_memory_info(physicalDevice);
-            dbg_log_note("Device local memory types: 0x%.8X", pContext->_memoryInfo.mDevice);
-            dbg_log_note("Host visible memory types: 0x%.8X", pContext->_memoryInfo.mHost);
-            dbg_log_note("Dynamic memory types: 0x%.8X", pContext->_memoryInfo.mDynamic);
-            dbg_log_note("Readback memory types: 0x%.8X", pContext->_memoryInfo.mReadback);
+            gContext._physicalDevice = physicalDevice;
+            gContext._iQueueFamily = iQueueFamily;
+            gContext._memoryInfo = get_physical_device_memory_info(physicalDevice);
+            dbg_log_note("Device local memory types: 0x%.8X", gContext._memoryInfo.mDevice);
+            dbg_log_note("Host visible memory types: 0x%.8X", gContext._memoryInfo.mHost);
+            dbg_log_note("Dynamic memory types: 0x%.8X", gContext._memoryInfo.mDynamic);
+            dbg_log_note("Readback memory types: 0x%.8X", gContext._memoryInfo.mReadback);
             bestScore = newScore;
         }
     }
@@ -405,8 +435,8 @@ CuResult context_choose_physical_device(
     if (bestScore > 0) {
         dbg_log_note(
             "Chose device %p with queue family #%u",
-            (void*)pContext->_physicalDevice,
-            pContext->_iQueueFamily);
+            (void*)gContext._physicalDevice,
+            gContext._iQueueFamily);
         return CU_SUCCESS;
     } else {
         dbg_log_note("No suitable devies found");
@@ -414,28 +444,15 @@ CuResult context_choose_physical_device(
     }
 }
 
-static const char** get_device_extensions(
-    uint32_t* pnExtensions,
-    const char* const* const pExtensions,
-    const uint32_t nExtensions)
-{
-    const char** const p = calloc(N_INSTANCE_EXTENSIONS + nExtensions, sizeof(*p));
-
-    memcpy(p, DEVICE_EXTENSIONS, N_DEVICE_EXTENSIONS * sizeof(*p));
-    if (pExtensions != nullptr) {
-        memcpy(p + N_DEVICE_EXTENSIONS, pExtensions, nExtensions * sizeof(*p));
-    }
-
-    *pnExtensions = N_DEVICE_EXTENSIONS + nExtensions;
-    return p;
-}
-
 /**
- * @brief Creates the global context's logical device.
- * @param pCreateInfo A pointer to the context's create info. Must not be null.
+ * @brief Creates the global context's device.
+ * @param pExtensions A pointer to the device extensions.
+ * @param nExtensions The number of device extensions.
  * @note The physical device must already be chosen.
  */
-static VkResult create_device(const CuContextCreateInfo* const pCreateInfo)
+static VkResult context_create_device(
+    const char* const* const pExtensions,
+    const uint32_t nExtensions)
 {
     const float queuePriorities[] = {1.0F};
     const VkDeviceQueueCreateInfo queueCreateInfos[] = {
@@ -480,9 +497,6 @@ static VkResult create_device(const CuContextCreateInfo* const pCreateInfo)
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
         .pNext = (void*)&features1_1,
     };
-    uint32_t nExtensions = 0;
-    const char* const* pExtensions AUTO_FREE = get_device_extensions(
-        &nExtensions, pCreateInfo->pDeviceExtensions, pCreateInfo->nDeviceExtensions);
     const VkDeviceCreateInfo createInfo = {
         .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
         .pNext = &features1_0,
@@ -497,8 +511,35 @@ static VkResult create_device(const CuContextCreateInfo* const pCreateInfo)
     return vkCreateDevice(gContext._physicalDevice, &createInfo, nullptr, &gContext._device);
 }
 
+/**
+ * @brief Chooses a physical device for the global context and creates its device.
+ * @param fGrade The physical device grading function.
+ * @param pUserExtensions A pointer to the user-provided device extensions.
+ * @param nUserExtensions The number of user-provided device extensions.
+ */
+static CuResult context_choose_and_create_device(
+    const CuPhysicalDeviceGradeFn fGrade,
+    const char* const* const pUserExtensions,
+    const uint32_t nUserExtensions)
+{
+    const char* const* const pExtensions AUTO_FREE = make_merged_string_array(
+        DEVICE_EXTENSIONS, N_DEVICE_EXTENSIONS, pUserExtensions, nUserExtensions);
+    if (pExtensions == nullptr) {
+        return cu_error(CU_ERROR_BAD_ALLOC);
+    }
+    const uint32_t nExtensions = N_DEVICE_EXTENSIONS + nUserExtensions;
+
+    cu_try(context_choose_physical_device(
+        (fGrade != nullptr) ? fGrade : &default_physical_device_grading_fn,
+        pExtensions,
+        nExtensions));
+    cu_try_vk(context_create_device(pExtensions, nExtensions));
+
+    return CU_SUCCESS;
+}
+
 /** @brief Creates the global context's command pool. */
-static VkResult create_command_pool()
+static VkResult context_create_command_pool()
 {
     const VkCommandPoolCreateInfo createInfo = {
         .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
@@ -515,7 +556,7 @@ static VkResult create_command_pool()
  * @param nSamplerDescriptors The number of sampler descriptors.
  * @param nStorageImageDescriptors The number of storage image descriptors.
  */
-static VkResult create_descriptor_pool(
+static VkResult context_create_descriptor_pool(
     const uint32_t nSampledImageDescriptors,
     const uint32_t nSamplerDescriptors,
     const uint32_t nStorageImageDescriptors)
@@ -553,7 +594,7 @@ static VkResult create_descriptor_pool(
  * @param nSamplerDescriptors The number of sampler descriptors.
  * @param nStorageImageDescriptors The number of storage image descriptors.
  */
-static VkResult create_descriptor_set_layout(
+static VkResult context_create_descriptor_set_layout(
     const uint32_t nSampledImageDescriptors,
     const uint32_t nSamplerDescriptors,
     const uint32_t nStorageImageDescriptors)
@@ -609,7 +650,7 @@ static VkResult create_descriptor_set_layout(
 }
 
 /** @brief Creates the global context's descriptor set. */
-static VkResult allocate_descriptor_set()
+static VkResult context_allocate_descriptor_set()
 {
     const VkDescriptorSetAllocateInfo allocateInfo = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
@@ -631,48 +672,54 @@ CuContext* cu_context_get()
 CuResult cu_context_init(const CuContextCreateInfo* const pCreateInfo)
 {
 #if CU_DEBUGGING
-    atexit(&context_unterminated_warn);
+    static bool isContextUnterminatedWarnActive = false;
+    if (!isContextUnterminatedWarnActive) {
+        atexit(&context_unterminated_warn);
+        isContextUnterminatedWarnActive = true;
+    }
 #endif
 
     CuResult result = CU_SUCCESS;
 
     cu_assert_catch(glfwInit() == GLFW_TRUE, cu_glfw_error());
 
-    cu_try_catch_vk(create_instance(pCreateInfo));
+    cu_try_catch(context_create_instance(
+        pCreateInfo->appName,
+        pCreateInfo->appVersion,
+        pCreateInfo->pInstanceExtensions,
+        pCreateInfo->nInstanceExtensions));
     dbg_log_create(gContext._instance);
 
 #if CU_DEBUGGING
-    cu_try_catch_vk(create_debug_messenger());
+    cu_try_catch_vk(context_create_debug_messenger());
     dbg_log_create(gContext._debugMessenger);
 #endif
 
-    const CuPhysicalDeviceGradeFn fGradePhysicalDevice =
-        (pCreateInfo->fGradePhysicalDevice == nullptr) ? &default_physical_device_grading_fn
-                                                       : pCreateInfo->fGradePhysicalDevice;
-    cu_try_catch(context_choose_physical_device(&gContext, fGradePhysicalDevice));
-
-    cu_try_catch_vk(create_device(pCreateInfo));
+    cu_try_catch(context_choose_and_create_device(
+        pCreateInfo->fGradePhysicalDevice,
+        pCreateInfo->pDeviceExtensions,
+        pCreateInfo->nDeviceExtensions));
     dbg_log_create(gContext._device);
 
-    cu_try_catch_vk(create_command_pool());
+    cu_try_catch_vk(context_create_command_pool());
     dbg_log_create(gContext._commandPool);
 
     vkGetDeviceQueue(gContext._device, gContext._iQueueFamily, 0, &gContext._queue);
     dbg_log_create(gContext._queue);
 
-    cu_try_catch_vk(create_descriptor_pool(
+    cu_try_catch_vk(context_create_descriptor_pool(
         pCreateInfo->nSampledImageDescriptors,
         pCreateInfo->nSamplerDescriptors,
         pCreateInfo->nStorageImageDescriptors));
     dbg_log_create(gContext._descriptorPool);
 
-    cu_try_catch_vk(create_descriptor_set_layout(
+    cu_try_catch_vk(context_create_descriptor_set_layout(
         pCreateInfo->nSampledImageDescriptors,
         pCreateInfo->nSamplerDescriptors,
         pCreateInfo->nStorageImageDescriptors));
     dbg_log_create(gContext._descriptorSetLayout);
 
-    cu_try_catch_vk(allocate_descriptor_set());
+    cu_try_catch_vk(context_allocate_descriptor_set());
     dbg_log_create(gContext._descriptorSet);
 
     return CU_SUCCESS;
