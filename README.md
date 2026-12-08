@@ -111,7 +111,6 @@ Before version 1.0:
 - ~~Add depth testing~~
 - ~~Add the ability for users to use their own physical device and swapchain format/present mode judge functions~~
 - ~~Add the ability to include custom extensions~~
-- Add template shaders
 
 After version 1.0:
 - Ditch GLFW for custom multi-platform window handler
