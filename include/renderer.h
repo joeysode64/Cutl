@@ -39,7 +39,7 @@ typedef struct CuRendererConfig_T {
     /** @brief The preferred present mode. */
     VkPresentModeKHR preferredPresentMode;
 
-    /** @brief The depth/stenctil image format, or `VK_FORMAT_UNDEFINED` for none.  */
+    /** @brief The depth/stencil image format, or `VK_FORMAT_UNDEFINED` for none.  */
     VkFormat depthStencilFormat;
 
     /** @brief Whether to do depth testing */
@@ -133,7 +133,7 @@ typedef struct CuRendererCreateInfo_T {
     uint32_t nMsaaSamples;
 
     /**
-     * @brief The depth/stenctil image format, or `VK_FORMAT_UNDEFINED` for none.
+     * @brief The depth/stencil image format, or `VK_FORMAT_UNDEFINED` for none.
      * @note Default is `VK_FORMAT_UNDEFINED` (none).
      */
     VkFormat depthStencilFormat;

@@ -45,7 +45,7 @@
 #define cu_vk_result(r) ((r) == VK_SUCCESS ? CU_SUCCESS : cu_vk_error(r))
 
 /** @brief Returns a `CuResult` GLFW error with `glfwGetError`. */
-#define cu_glfw_error() ((CuResult){.t = CU_REUSLT_TYPE_GLFW, .v = glfwGetError(nullptr)})
+#define cu_glfw_error() ((CuResult){.t = CU_RESULT_TYPE_GLFW, .v = glfwGetError(nullptr)})
 
 /** @brief Returns the smaller of the two values. */
 #define min(a, b) ((a) <= (b) ? (a) : (b))

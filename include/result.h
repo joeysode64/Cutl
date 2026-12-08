@@ -17,7 +17,7 @@ typedef enum : uint32_t {
     CU_RESULT_TYPE_VULKAN,
 
     /** @brief A GLFW error. The result's `.v` is the value of `glfwGetError`. */
-    CU_REUSLT_TYPE_GLFW,
+    CU_RESULT_TYPE_GLFW,
 } CuResultType;
 
 /** @brief A Cutl error. */

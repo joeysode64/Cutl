@@ -439,7 +439,7 @@ static CuResult context_choose_physical_device(
             gContext._iQueueFamily);
         return CU_SUCCESS;
     } else {
-        dbg_log_note("No suitable devies found");
+        dbg_log_note("No suitable devices found");
         return cu_error(CU_ERROR_NO_VALID_DEVICE);
     }
 }
