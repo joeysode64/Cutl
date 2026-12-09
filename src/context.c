@@ -217,48 +217,63 @@ static bool does_physical_device_support_extensions(
 }
 
 /** @brief Returns whether the physical device supports all the required features. */
-static bool does_physical_device_support_features(const VkPhysicalDevice physicalDevice)
+static bool does_physical_device_support_features(
+    const VkPhysicalDeviceVulkan12Features* const pFeatures1_2,
+    const VkPhysicalDeviceVulkan13Features* const pFeatures1_3,
+    const VkPhysicalDeviceVulkan14Features* const pFeatures1_4)
 {
-    VkPhysicalDeviceVulkan14Features features1_4 = {
-        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES,
-        .pNext = nullptr,
-    };
-    VkPhysicalDeviceVulkan13Features features1_3 = {
-        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
-        .pNext = &features1_4,
-    };
-    VkPhysicalDeviceVulkan12Features features1_2 = {
-        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
-        .pNext = &features1_3,
-    };
-    VkPhysicalDeviceVulkan11Features features1_1 = {
-        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
-        .pNext = &features1_2,
-    };
-    VkPhysicalDeviceFeatures2 features1_0 = {
-        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
-        .pNext = &features1_1,
-    };
-    vkGetPhysicalDeviceFeatures2(physicalDevice, &features1_0);
-    return features1_2.shaderSampledImageArrayNonUniformIndexing == VK_TRUE &&
-           features1_2.descriptorBindingSampledImageUpdateAfterBind == VK_TRUE &&
-           features1_2.descriptorBindingStorageImageUpdateAfterBind == VK_TRUE &&
-           features1_2.descriptorBindingUpdateUnusedWhilePending == VK_TRUE &&
-           features1_2.descriptorBindingPartiallyBound == VK_TRUE &&
-           features1_2.runtimeDescriptorArray == VK_TRUE &&
-           features1_2.timelineSemaphore == VK_TRUE && features1_2.bufferDeviceAddress == VK_TRUE &&
-           features1_3.synchronization2 == VK_TRUE && features1_3.dynamicRendering == VK_TRUE &&
-           features1_4.maintenance5 == VK_TRUE;
+    return pFeatures1_2->shaderSampledImageArrayNonUniformIndexing == VK_TRUE &&
+           pFeatures1_2->descriptorBindingSampledImageUpdateAfterBind == VK_TRUE &&
+           pFeatures1_2->descriptorBindingStorageImageUpdateAfterBind == VK_TRUE &&
+           pFeatures1_2->descriptorBindingUpdateUnusedWhilePending == VK_TRUE &&
+           pFeatures1_2->descriptorBindingPartiallyBound == VK_TRUE &&
+           pFeatures1_2->runtimeDescriptorArray == VK_TRUE &&
+           pFeatures1_2->timelineSemaphore == VK_TRUE &&
+           pFeatures1_2->bufferDeviceAddress == VK_TRUE &&
+           pFeatures1_3->synchronization2 == VK_TRUE && pFeatures1_3->dynamicRendering == VK_TRUE &&
+           pFeatures1_4->maintenance5 == VK_TRUE;
+}
+
+/** @brief Returns whether the physical device supports the descriptor counts. */
+static bool does_physical_device_support_descriptor_counts(
+    const VkPhysicalDeviceVulkan12Properties* const pProperties1_2,
+    const uint32_t nSampledImageDescriptors,
+    const uint32_t nSamplerDescriptors,
+    const uint32_t nStorageImageDescriptors)
+{
+    const VkPhysicalDeviceVulkan12Properties* const p = pProperties1_2;
+    const uint64_t nTotal =
+        (uint64_t)nSampledImageDescriptors + nSamplerDescriptors + nStorageImageDescriptors;
+    return nSampledImageDescriptors <= p->maxPerStageDescriptorUpdateAfterBindSampledImages &&
+           nSamplerDescriptors <= p->maxPerStageDescriptorUpdateAfterBindSamplers &&
+           nStorageImageDescriptors <= p->maxPerStageDescriptorUpdateAfterBindStorageImages &&
+           nSampledImageDescriptors <= p->maxDescriptorSetUpdateAfterBindSampledImages &&
+           nSamplerDescriptors <= p->maxDescriptorSetUpdateAfterBindSamplers &&
+           nStorageImageDescriptors <= p->maxDescriptorSetUpdateAfterBindStorageImages &&
+           nTotal <= p->maxPerStageUpdateAfterBindResources &&
+           nTotal <= p->maxUpdateAfterBindDescriptorsInAllPools;
 }
 
 /** @brief Returns whether the physical device is suitable. */
 static bool is_physical_device_suitable(
     const VkPhysicalDevice physicalDevice,
+    const VkPhysicalDeviceVulkan12Features* const pFeatures1_2,
+    const VkPhysicalDeviceVulkan13Features* const pFeatures1_3,
+    const VkPhysicalDeviceVulkan14Features* const pFeatures1_4,
+    const VkPhysicalDeviceVulkan12Properties* const pProperties1_2,
     const char* const* const pExtensions,
-    const uint32_t nExtensions)
+    const uint32_t nExtensions,
+    const uint32_t nSampledImageDescriptors,
+    const uint32_t nSamplerDescriptors,
+    const uint32_t nStorageImageDescriptors)
 {
     return does_physical_device_support_extensions(physicalDevice, pExtensions, nExtensions) &&
-           does_physical_device_support_features(physicalDevice);
+           does_physical_device_support_features(pFeatures1_2, pFeatures1_3, pFeatures1_4) &&
+           does_physical_device_support_descriptor_counts(
+               pProperties1_2,
+               nSampledImageDescriptors,
+               nSamplerDescriptors,
+               nStorageImageDescriptors);
 }
 
 /** @brief Returns whether the queue family at the index supports presentation. */
@@ -342,7 +357,10 @@ static CuPhysicalDeviceMemoryInfo get_physical_device_memory_info(
 static CuResult context_choose_physical_device(
     const CuPhysicalDeviceGradeFn fGrade,
     const char* const* const pExtensions,
-    const uint32_t nExtensions)
+    const uint32_t nExtensions,
+    const uint32_t nSampledImageDescriptors,
+    const uint32_t nSamplerDescriptors,
+    const uint32_t nStorageImageDescriptors)
 {
     Enumerator(VkPhysicalDevice) physicalDevices ENUMERATOR_AUTO_FREE = {};
     enumerate_cu(physicalDevices, vkEnumeratePhysicalDevices, gContext._instance);
@@ -398,7 +416,17 @@ static CuResult context_choose_physical_device(
         dbg_log_note(
             "Querying device %p (%s):", (void*)physicalDevice, properties1_0.properties.deviceName);
 
-        if (!is_physical_device_suitable(physicalDevice, pExtensions, nExtensions)) {
+        if (!is_physical_device_suitable(
+                physicalDevice,
+                &features1_2,
+                &features1_3,
+                &features1_4,
+                &properties1_2,
+                pExtensions,
+                nExtensions,
+                nSampledImageDescriptors,
+                nSamplerDescriptors,
+                nStorageImageDescriptors)) {
             dbg_log_note("Device not suitable");
             continue;
         }
@@ -507,11 +535,17 @@ static VkResult context_create_device(
  * @param fGrade The physical device grading function.
  * @param pUserExtensions A pointer to the user-provided device extensions.
  * @param nUserExtensions The number of user-provided device extensions.
+ * @param nSampledImageDescriptors The number of sampled image descriptors.
+ * @param nSamplerDescriptors The number of sampler descriptors.
+ * @param nStorageImageDescriptors The number of storage image descriptors.
  */
 static CuResult context_choose_and_create_device(
     const CuPhysicalDeviceGradeFn fGrade,
     const char* const* const pUserExtensions,
-    const uint32_t nUserExtensions)
+    const uint32_t nUserExtensions,
+    const uint32_t nSampledImageDescriptors,
+    const uint32_t nSamplerDescriptors,
+    const uint32_t nStorageImageDescriptors)
 {
     const char* const* const pExtensions AUTO_FREE = make_merged_string_array(
         DEVICE_EXTENSIONS, N_DEVICE_EXTENSIONS, pUserExtensions, nUserExtensions);
@@ -523,7 +557,10 @@ static CuResult context_choose_and_create_device(
     cu_try(context_choose_physical_device(
         (fGrade != nullptr) ? fGrade : &default_physical_device_grading_fn,
         pExtensions,
-        nExtensions));
+        nExtensions,
+        nSampledImageDescriptors,
+        nSamplerDescriptors,
+        nStorageImageDescriptors));
     cu_try_vk(context_create_device(pExtensions, nExtensions));
 
     return CU_SUCCESS;
@@ -689,7 +726,10 @@ CuResult cu_context_init(const CuContextCreateInfo* const pCreateInfo)
     cu_try_catch(context_choose_and_create_device(
         pCreateInfo->fGradePhysicalDevice,
         pCreateInfo->pDeviceExtensions,
-        pCreateInfo->nDeviceExtensions));
+        pCreateInfo->nDeviceExtensions,
+        pCreateInfo->nSampledImageDescriptors,
+        pCreateInfo->nSamplerDescriptors,
+        pCreateInfo->nStorageImageDescriptors));
     dbg_log_create(gContext._device);
 
     cu_try_catch_vk(context_create_command_pool());
