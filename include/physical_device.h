@@ -15,15 +15,15 @@ typedef struct CuPhysicalDeviceMemoryInfo_T {
     /** @brief A bitmask of the host visible and host coherent memory types. */
     uint32_t mDynamic;
 
-    /** @brief A bitmask of the host visible, host coherent, and host cached memory types.. */
+    /** @brief A bitmask of the host visible, host coherent, and host cached memory types. */
     uint32_t mReadback;
 } CuPhysicalDeviceMemoryInfo;
 
 /**
  * @brief A function for grading a physical device.
  * @param physicalDevice The physical device handle.
- * @param pFeatures A pointer to the physucal device's features chain (1.0, 1.1, etc.).
- * @param pProperties A pointer to the physical device's propery chain (1.0, 1.1, etc.).
+ * @param pFeatures A pointer to the physical device's features chain (1.0, 1.1, etc.).
+ * @param pProperties A pointer to the physical device's property chain (1.0, 1.1, etc.).
  * @return A score for the physical device. Higher score means more preferrable, 0 means unusable.
  */
 typedef uint32_t (*CuPhysicalDeviceGradeFn)(

@@ -127,7 +127,7 @@ static const char** make_merged_string_array(
  * @param appName The application's name.
  * @param appVersion The application's version.
  * @param pExtensions A pointer to the user-provided instance extensions.
- * @param nExtensions The number of user-provided isntance extensions.
+ * @param nExtensions The number of user-provided instance extensions.
  */
 static CuResult context_create_instance(
     const char* const appName,
