@@ -12,19 +12,6 @@
 #include <vulkan/vulkan.h>
 
 /**
- * @brief Returns whether the arena slot has room for the allocation.
- * @param[in] pArena A pointer to the arena. Must not be null.
- * @param i The index of the arena slot. Must be less than `VK_MAX_MEMORY_TYPES`.
- * @param z The size of the allocation in bytes.
- * @note An unallocated slot is always considered to have room.
- */
-static bool does_arena_slot_have_room(const CuArena* pArena, const size_t i, const size_t z)
-{
-    const CuArenaSlot* const pSlot = &pArena->_slots[i];
-    return (pSlot->_memory == VK_NULL_HANDLE) || (pSlot->_used + z < pArena->_size);
-}
-
-/**
  * @brief Allocates the arena slot.
  * @param[in out] pArena A pointer to the arena. Must not be null.
  * @param i The index of the arena slot and memory type. Must be less than `VK_MAX_MEMORY_TYPES`.
@@ -51,8 +38,8 @@ static CuResult allocate_slot(CuArena* const pArena, const size_t i)
  * @param[out] ppData A pointer to the mapped data. Ignored if null or if the slot isn't mapped.
  * @param[in out] pArena A pointer to the arena. Must not be null.
  * @param i The index of the arena slot and memory type. Must be less than `VK_MAX_MEMORY_TYPES`.
- * @param size The allocation's size in bytes.
- * @param align The allocation's alignment in bytes. Must be a power of 2.
+ * @param o The offset of the allocation.
+ * @param z The allocation's size in bytes.
  * @note This will allocate the slot if it hasn't been already.
  */
 CU_NODISCARD_RESULT
@@ -60,9 +47,9 @@ static CuResult allocate_to_slot(
     CuAllocation* const pAllocation,
     void** const ppData,
     CuArena* const pArena,
-    const size_t i,
-    const uint64_t size,
-    const uint64_t align)
+    const uint64_t i,
+    const uint32_t o,
+    const uint64_t z)
 {
     CuArenaSlot* const pSlot = &pArena->_slots[i];
 
@@ -70,16 +57,14 @@ static CuResult allocate_to_slot(
         cu_try(allocate_slot(pArena, i));
     }
 
-    const uint64_t offset = align_up(pSlot->_used, align);
-
     pAllocation->_memory = pSlot->_memory;
-    pAllocation->_offset = offset;
+    pAllocation->_offset = o;
 
     if (ppData != nullptr && pSlot->_pData != nullptr) {
-        *ppData = (uint8_t*)pSlot->_pData + offset;
+        *ppData = (uint8_t*)pSlot->_pData + o;
     }
 
-    pSlot->_used = offset + size;
+    pSlot->_used = o + z;
 
     return CU_SUCCESS;
 }
@@ -121,15 +106,21 @@ CuResult arena_allocate(
         const uint32_t i = __builtin_ctz(mMemoryTypes);
         mMemoryTypes &= ~(1U << i);
 
-        if (does_arena_slot_have_room(pArena, i, pRequirements->size)) {
-            return allocate_to_slot(
-                pAllocation,
-                ppData,
-                (CuArena*)pAllocator,
-                i,
-                pRequirements->size,
-                pRequirements->alignment);
+        // Skip the slot if it lacks the room.
+        CuArenaSlot* pSlot = &pArena->_slots[i];
+        const uint64_t o = align_up(pSlot->_used, pRequirements->alignment);
+        if (o + pRequirements->size > pArena->_size) {
+            continue;
         }
+
+        // Allocate to the slot.
+        return allocate_to_slot(
+            pAllocation,
+            ppData,
+            (CuArena*)pAllocator,
+            i,
+            pRequirements->size,
+            pRequirements->alignment);
     }
 
     return cu_error(CU_ERROR_ARENA_FULL);

@@ -18,6 +18,8 @@ CuResult dedicated_allocator_allocate(
 {
     (void)_pAllocator;
 
+    CuResult result = CU_SUCCESS;
+
     const uint32_t mMatching = mMemoryTypes & pRequirements->memoryTypeBits;
     if (mMatching == 0) {
         return cu_error(CU_ERROR_NO_MATCHING_MEMORY_TYPE);
@@ -26,16 +28,20 @@ CuResult dedicated_allocator_allocate(
     const uint32_t iMemoryType = __builtin_ctz(mMatching);
 
     VkDeviceMemory memory = VK_NULL_HANDLE;
-    cu_try(allocate_memory(&memory, pRequirements->size, iMemoryType));
+    cu_try_catch(allocate_memory(&memory, pRequirements->size, iMemoryType));
 
     if (ppData != nullptr) {
-        cu_try_vk(vkMapMemory(gContext._device, memory, 0, pRequirements->size, 0, ppData));
+        cu_try_catch_vk(vkMapMemory(gContext._device, memory, 0, pRequirements->size, 0, ppData));
     }
 
     pAllocation->_memory = memory;
     pAllocation->_offset = 0;
 
     return CU_SUCCESS;
+
+FAIL:
+    vkFreeMemory(gContext._device, memory, nullptr);
+    return result;
 }
 
 void dedicated_allocator_free(CuAllocation* const pAllocation, CuAllocator* const _pAllocator)

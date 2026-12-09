@@ -19,9 +19,6 @@ typedef struct CuPhysicalDeviceMemoryInfo_T {
     uint32_t mReadback;
 } CuPhysicalDeviceMemoryInfo;
 
-/** @brief The number of memory types supported by Cutl. */
-constexpr size_t CU_N_MEMORY_TYPES = sizeof(CuPhysicalDeviceMemoryInfo) / sizeof(uint32_t);
-
 /**
  * @brief A function for grading a physical device.
  * @param physicalDevice The physical device handle.

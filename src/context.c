@@ -267,18 +267,9 @@ static bool queue_family_supports_presentation(
     const VkInstance instance,
     const VkPhysicalDevice physicalDevice)
 {
-    (void)i;
-    (void)instance;
-    (void)physicalDevice;
+    // TODO: Replace GLFW with own usage.
 
-#if ON_APPLE
-    // All queues support presentation with MoltenVK.
-    return true;
-#elif ON_LINUX
-    return true;
-#else
-    return false;
-#endif
+    return glfwGetPhysicalDevicePresentationSupport(instance, physicalDevice, i);
 }
 
 /**

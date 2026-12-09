@@ -25,7 +25,7 @@ CuResult cu_staging_buffer_create(
         z,
         VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
         mode,
-        gContext._memoryInfo.mHost));
+        gContext._memoryInfo.mDynamic));
 
     return CU_SUCCESS;
 

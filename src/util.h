@@ -139,9 +139,11 @@
 
 /** @brief Asserts the given expression is true, and if it's not, returns the given value. */
 #define cu_assert(e, r)                                                                            \
-    if (!(e)) {                                                                                    \
-        return (r);                                                                                \
-    }
+    do {                                                                                           \
+        if (!(e)) {                                                                                \
+            return (r);                                                                            \
+        }                                                                                          \
+    } while (false)
 
 /**
  * @brief Asserts the given expression is true, and if it's not, sets the local

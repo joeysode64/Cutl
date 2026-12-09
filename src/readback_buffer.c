@@ -15,14 +15,18 @@ CuResult cu_readback_buffer_create(
     const CuAllocationMode mode)
 {
     CuResult result = CU_SUCCESS;
+
+    const uint32_t mMemoryTypes = (gContext._memoryInfo.mReadback != 0)
+                                      ? gContext._memoryInfo.mReadback
+                                      : gContext._memoryInfo.mDynamic;
     cu_try_catch(create_buffer(
         &pReadbackBuffer->_buffer,
         &pReadbackBuffer->_allocation,
         &pReadbackBuffer->_pData,
         z,
-        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
         mode,
-        gContext._memoryInfo.mReadback));
+        mMemoryTypes));
     pReadbackBuffer->_address = get_buffer_device_address(pReadbackBuffer->_buffer);
 
     return CU_SUCCESS;

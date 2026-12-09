@@ -92,6 +92,7 @@ static inline CuResult cu_mode_allocate(
 static inline void cu_mode_free(CuAllocation* const pAllocation, const CuAllocationMode mode)
 {
     mode._pFns->_fFree(pAllocation, mode._pAllocator);
+    *pAllocation = (CuAllocation){};
 }
 
 #ifdef __cplusplus

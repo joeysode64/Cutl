@@ -25,7 +25,7 @@ CuResult cu_dynamic_buffer_create(
         n * z,
         usage | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
         mode,
-        gContext._memoryInfo.mHost));
+        gContext._memoryInfo.mDynamic));
     pDynamicBuffer->_address = get_buffer_device_address(pDynamicBuffer->_buffer);
     pDynamicBuffer->_n = n;
     pDynamicBuffer->_z = z;
